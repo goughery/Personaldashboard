@@ -61,3 +61,9 @@ Top to bottom: Weather + 6:45 workout reminder, Calendar, Important mail (all th
 Add the repo secret `ANTHROPIC_API_KEY` (an API key from console.anthropic.com; billed separately from the Claude app, so set a spend limit there).
 At build time the Read section's articles and the Morning Brew / Baby newsletters are summarized (model and item cap under `ai` in `config.json`).
 Expanding an item shows the summary first, then the "Read the full article" link, then "Show full text". Personal and business mail is never sent to the API.
+
+## If the build fails with a Google 400 / invalid_grant
+A Gmail/Calendar refresh token expired or was revoked. While the Google Cloud OAuth app is in **Testing** status, tokens expire after 7 days.
+Fix once: Google Cloud console > APIs & Services > OAuth consent screen (Audience) > **Publish app**. Then re-create each token in the OAuth Playground
+(scopes: gmail.readonly, plus calendar.readonly for the personal account) and replace the `GMAIL_REFRESH_*` secrets. A failed account no longer breaks the build:
+the rest of the dashboard still updates and the Notes at the bottom say which token to replace. The 6am notification is sent even if the build fails.

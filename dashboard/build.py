@@ -70,6 +70,13 @@ def base_out():
             "weather": CFG["weather"], "workout": CFG["workout"], "content": content}
 
 
+def fail_note(label, env, ex):
+    return (f"{label} failed: {ex}. If this says invalid_grant, the Google token expired or was revoked: re-create the "
+            f"{env} secret in the OAuth Playground. Publish the OAuth app first (Google Cloud > OAuth consent screen) "
+            f"or tokens keep expiring after 7 days.")
+
+
+
 def build_live():
     from .gmail import Gmail
     accts, ctx_all = {}, {}
@@ -89,7 +96,7 @@ def build_live():
             out["calendar"] = calendar_events(accts[cal_key][0], CFG["calendar"]["days_ahead"],
                                               CFG["calendar"]["exclude_calendars"])
         except Exception as ex:
-            out["notes"].append(f"Calendar unavailable ({ex}). Re-create the Gmail token with the calendar.readonly scope and enable the Google Calendar API.")
+            out["notes"].append(f"Calendar unavailable ({ex}). It needs the calendar.readonly scope and the Google Calendar API enabled. If the error is invalid_grant, the token expired (see the Gmail note).")
 
     def ctx_for(g):
         sent = g.search("in:sent newer_than:90d", limit=150)
@@ -97,54 +104,60 @@ def build_live():
                 "correspondents": {x.strip(" <>").split("<")[-1] for m in sent for x in m["to"].split(",") if "@" in x}}
 
     if "personal" in accts:
-        g = accts["personal"][0]
-        for k, q in CFG["briefing"].items():
-            got = [brief(m, g, rich=True) for m in g.search(q, 8) if not excluded(m)][:5]
-            if k == "morning_brew":
-                out["read"]["brew"] = got
-            elif k == "baby":
-                out["read"]["baby"] = got
-            else:
-                out["do317"] = got
-        ctx = ctx_for(g)
-        scored = []
-        msgs = g.search("in:inbox newer_than:14d", limit=100)
-        n_excl = 0
-        for m in msgs:
-            if excluded(m, "important"):
-                n_excl += 1
-                continue
-            s, why = scoring.score(m, ctx, CFG)
-            if s >= CFG["scoring"]["todo_min_score"]:
-                scored.append((s, m, why))
-        scored.sort(key=lambda t: (-t[0], -t[1]["ts"]))
-        out["notes"].append(f"Mail scan, personal: {len(msgs)} inbox messages (14 days), {n_excl} excluded, {len(scored)} important; sent mail read: {len(ctx['sent_threads'])} threads.")
-        out["todos"] = [dict(brief(m, g), score=s, why=why) for s, m, why in scored[:CFG["scoring"]["max_items"]]]
-        for m in g.search(CFG["events"]["email_query"], 25) + g.search("from:do317.com newer_than:30d", 25):
-            if excluded(m, "events"):
-                continue
-            out["events"].append({"id": m["id"], "addr": m["from_addr"], "title": m["subject"], "date": email_event_date(m), "time": "",
-                                  "venue": m["from_name"], "url": m["link"], "source": "Email",
-                                  **{k: v for k, v in brief(m, g, rich=True).items() if k in ("body", "html")}})
+        try:
+            g = accts["personal"][0]
+            for k, q in CFG["briefing"].items():
+                got = [brief(m, g, rich=True) for m in g.search(q, 8) if not excluded(m)][:5]
+                if k == "morning_brew":
+                    out["read"]["brew"] = got
+                elif k == "baby":
+                    out["read"]["baby"] = got
+                else:
+                    out["do317"] = got
+            ctx = ctx_for(g)
+            scored = []
+            msgs = g.search("in:inbox newer_than:14d", limit=100)
+            n_excl = 0
+            for m in msgs:
+                if excluded(m, "important"):
+                    n_excl += 1
+                    continue
+                s, why = scoring.score(m, ctx, CFG)
+                if s >= CFG["scoring"]["todo_min_score"]:
+                    scored.append((s, m, why))
+            scored.sort(key=lambda t: (-t[0], -t[1]["ts"]))
+            out["notes"].append(f"Mail scan, personal: {len(msgs)} inbox messages (14 days), {n_excl} excluded, {len(scored)} important; sent mail read: {len(ctx['sent_threads'])} threads.")
+            out["todos"] = [dict(brief(m, g), score=s, why=why) for s, m, why in scored[:CFG["scoring"]["max_items"]]]
+            for m in g.search(CFG["events"]["email_query"], 25) + g.search("from:do317.com newer_than:30d", 25):
+                if excluded(m, "events"):
+                    continue
+                out["events"].append({"id": m["id"], "addr": m["from_addr"], "title": m["subject"], "date": email_event_date(m), "time": "",
+                                      "venue": m["from_name"], "url": m["link"], "source": "Email",
+                                      **{k: v for k, v in brief(m, g, rich=True).items() if k in ("body", "html")}})
+        except Exception as ex:
+            out["notes"].append(fail_note("Personal Gmail", CFG["accounts"]["personal"]["token_env"], ex))
     for key in ("support", "cascade"):
         if key not in accts:
             continue
-        g = accts[key][0]
-        ctx = ctx_for(g)
-        scored = []
-        msgs = g.search("in:inbox newer_than:14d", limit=100)
-        n_excl = 0
-        for m in msgs:
-            if excluded(m, key, "important"):
-                n_excl += 1
-                continue
-            s, why = scoring.score(m, ctx, CFG, business=True)
-            if s >= CFG["scoring"]["business_min_score"]:
-                scored.append((s, m, why))
-        scored.sort(key=lambda t: (-t[0], -t[1]["ts"]))
-        out["notes"].append(f"Mail scan, {key}: {len(msgs)} inbox messages (14 days), {n_excl} excluded, {len(scored)} important.")
-        out["business"][key] = {"label": CFG["accounts"][key]["label"],
-                                "items": [dict(brief(m, g), score=s, why=why) for s, m, why in scored[:CFG["scoring"]["max_items"]]]}
+        try:
+            g = accts[key][0]
+            ctx = ctx_for(g)
+            scored = []
+            msgs = g.search("in:inbox newer_than:14d", limit=100)
+            n_excl = 0
+            for m in msgs:
+                if excluded(m, key, "important"):
+                    n_excl += 1
+                    continue
+                s, why = scoring.score(m, ctx, CFG, business=True)
+                if s >= CFG["scoring"]["business_min_score"]:
+                    scored.append((s, m, why))
+            scored.sort(key=lambda t: (-t[0], -t[1]["ts"]))
+            out["notes"].append(f"Mail scan, {key}: {len(msgs)} inbox messages (14 days), {n_excl} excluded, {len(scored)} important.")
+            out["business"][key] = {"label": CFG["accounts"][key]["label"],
+                                    "items": [dict(brief(m, g), score=s, why=why) for s, m, why in scored[:CFG["scoring"]["max_items"]]]}
+        except Exception as ex:
+            out["notes"].append(fail_note(CFG["accounts"][key]["label"], CFG["accounts"][key]["token_env"], ex))
     try:
         ev, note = sources.concerts(CFG)
         out["events"] += ev

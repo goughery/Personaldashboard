@@ -63,10 +63,12 @@ jobs:
         uses: actions/deploy-pages@v4
   notify:
     needs: [gate, deploy]
-    if: github.event_name == 'schedule' && needs.deploy.result == 'success'
+    # always send the morning nudge on the scheduled run, even if the build or deploy failed
+    if: always() && github.event_name == 'schedule' && needs.gate.outputs.run == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - run: python dashboard/notify.py
         env:
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          BUILD_OK: ${{ needs.deploy.result == 'success' }}

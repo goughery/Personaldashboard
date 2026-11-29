@@ -22,7 +22,13 @@ class Gmail:
                 "client_secret": os.environ["GOOGLE_CLIENT_SECRET"],
                 "refresh_token": self.refresh_token,
                 "grant_type": "refresh_token"}, timeout=30)
-            r.raise_for_status()
+            if r.status_code != 200:
+                try:
+                    e = r.json()
+                    detail = f"{e.get('error')}: {e.get('error_description', '')}".strip()
+                except Exception:
+                    detail = r.text[:160]
+                raise RuntimeError(f"Google rejected the refresh token ({detail})")
             j = r.json()
             self._tok, self._exp = j["access_token"], time.time() + j["expires_in"]
         return {"Authorization": f"Bearer {self._tok}"}

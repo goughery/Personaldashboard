@@ -16,8 +16,10 @@ def build_message(now=None):
     repo = os.environ.get("GITHUB_REPOSITORY", "")
     owner, _, name = repo.partition("/")
     click = f"https://{owner}.github.io/{name}/" if repo else ""
+    ok = os.environ.get("BUILD_OK", "true") == "true"
+    tail = "Dashboard is ready." if ok else "(Dashboard update failed this morning, so it may be out of date.)"
     msg = {"topic": os.environ["NTFY_TOPIC"], "title": f"Good morning. Out the door by {lt}",
-           "message": f"You'll have a better day if you leave at {lt}, not 7:30 or 8. {why} Dashboard is ready.",
+           "message": f"You'll have a better day if you leave at {lt}, not 7:30 or 8. {why} {tail}",
            "tags": ["runner", "sunny"], "priority": 4}
     if click:
         msg["click"] = click
