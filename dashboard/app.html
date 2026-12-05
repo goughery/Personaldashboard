@@ -47,7 +47,7 @@ li[data-age="0"]::before{background:var(--a0)}li[data-age="1"]::before{backgroun
 .openlink{display:inline-block;margin:2px 0 4px;font-size:.84rem}.exp{margin-top:6px}
 .ai{margin:10px 0 6px;padding:12px 14px;border-radius:12px;background:linear-gradient(135deg,var(--tag),var(--soft));border:1px solid var(--bd)}
 .ai-h{font-size:.72rem;font-weight:750;letter-spacing:.07em;text-transform:uppercase;color:var(--acc);margin-bottom:4px}
-.ai-b{white-space:pre-line;line-height:1.55}.fulltxt{margin-top:8px}.fulltxt summary{color:var(--acc);font-size:.84rem;font-weight:600;cursor:pointer}summary.row{display:flex}
+.ai-b{white-space:pre-line;line-height:1.6}.ai-b p{margin:0 0 .7em}.ai-b p:last-child{margin-bottom:0}.fulltxt{margin-top:8px}.fulltxt summary{color:var(--acc);font-size:.84rem;font-weight:600;cursor:pointer}summary.row{display:flex}
 /* rows with the three controls */
 .row{display:flex;gap:12px;align-items:flex-start}.grow{flex:1;min-width:0}
 .rd{appearance:none;-webkit-appearance:none;flex:none;width:22px;height:22px;margin:1px 0 0;border:2px solid var(--bd);border-radius:50%;cursor:pointer;background:var(--card);transition:.15s;display:grid;place-items:center}
@@ -225,7 +225,7 @@ function fitFrame(f){try{const d=f.contentDocument,fit=()=>{f.style.height=Math.
   if(window.ResizeObserver)new ResizeObserver(fit).observe(d.documentElement);d.querySelectorAll("img").forEach(i=>i.addEventListener("load",fit))}catch(e){}}
 const exp=(body,url,h,label,ai)=>{
   const link=aTag(url,esc(label||"Open in Gmail ↗"),"openlink");
-  const aiBox=ai?`<div class="ai"><div class="ai-h">✨ AI summary</div><div class="ai-b">${esc(ai)}</div></div>`:"";
+  const aiBox=ai?`<div class="ai"><div class="ai-h">✨ AI summary</div><div class="ai-b">${String(ai).split(/\n\s*\n/).map(p=>`<p>${esc(p.trim())}</p>`).join("")}</div></div>`:"";
   const full=h?frame(h):ai?`<details class="fulltxt"><summary>Show full text</summary><div class="body">${esc(body||"(no text)")}</div></details>`:`<div class="body">${esc(body||"(no text)")}</div>`;
   return `<div class="exp">${aiBox}${ai?link:""}${full}${ai?"":link}</div>`};
 /* news age by calendar day in the viewer's time zone: 0 today (green), 1 yesterday (amber), 2+ older (gray) */
